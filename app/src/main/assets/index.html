@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>MiniTV</title>
+<title>MiniTV - BIST Tüm Hisseler</title>
 <script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
@@ -19,35 +19,30 @@
   }
   body { background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, "Trebuchet MS", Roboto, Ubuntu, sans-serif; height: 100vh; display: flex; flex-direction: column; overflow: hidden; font-size: 13px; }
 
-  /* ÜST ÇUBUK */
   .topbar { height: 42px; display: flex; align-items: center; gap: 2px; padding: 0 6px; background: var(--bg); border-bottom: 1px solid var(--border); overflow-x: auto; white-space: nowrap; flex-shrink: 0; }
   .topbar::-webkit-scrollbar { display: none; }
   .tb-sep { width: 1px; height: 22px; background: var(--border); margin: 0 4px; flex-shrink: 0; }
   .sym-btn { display: flex; align-items: center; gap: 6px; padding: 4px 8px; border-radius: 4px; cursor: pointer; font-weight: 700; font-size: 13px; color: #fff; background: transparent; border: none; }
   .sym-btn:hover { background: var(--panel); }
-  .sym-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--up); }
+  .sym-dot { width: 8px; height: 8px; border-radius: 50%; background: #ff9800; }
   .tf-btn { padding: 4px 7px; border-radius: 4px; background: transparent; border: none; color: var(--text); font-size: 12px; font-weight: 500; cursor: pointer; }
   .tf-btn:hover { background: var(--panel); }
   .tf-btn.active { color: var(--accent); background: rgba(41,98,255,0.12); font-weight: 700; }
   .tb-btn { display: flex; align-items: center; gap: 4px; padding: 5px 8px; border-radius: 4px; background: transparent; border: none; color: var(--text); font-size: 12px; font-weight: 500; cursor: pointer; }
   .tb-btn:hover { background: var(--panel); }
-  .tb-btn.active { color: var(--accent); }
   .tb-right { margin-left: auto; display: flex; align-items: center; gap: 4px; }
   .live-badge { font-weight: 700; font-size: 13px; padding: 3px 6px; border-radius: 4px; }
 
-  /* ORTA ALAN (Sol Çubuk + Grafik + Sağ İzleme Listesi) */
   .workspace { flex: 1; display: flex; min-height: 0; position: relative; }
-
-  /* SOL ÇİZİM ÇUBUĞU */
   .leftbar { width: 38px; background: var(--bg); border-right: 1px solid var(--border); display: flex; flex-direction: column; align-items: center; padding: 6px 0; gap: 6px; flex-shrink: 0; }
   .tool-btn { width: 28px; height: 28px; border-radius: 4px; border: none; background: transparent; color: var(--muted); font-size: 15px; display: flex; align-items: center; justify-content: center; cursor: pointer; }
   .tool-btn:hover { background: var(--panel); color: #fff; }
   .tool-btn.active { color: var(--accent); background: rgba(41,98,255,0.15); }
 
-  /* GRAFİK ALANI */
   .chart-area { flex: 1; display: flex; flex-direction: column; min-width: 0; position: relative; }
   .legend { position: absolute; top: 8px; left: 10px; z-index: 10; pointer-events: none; font-size: 11px; line-height: 1.5; text-shadow: 0 1px 2px #000; }
   .legend-title { font-size: 13px; font-weight: 700; color: #fff; margin-right: 8px; }
+  .delay-tag { font-size: 10px; color: #ffb74d; background: rgba(255,152,0,0.15); padding: 1px 5px; border-radius: 3px; margin-right: 6px; }
   .ohlc-val { margin-right: 6px; font-weight: 600; }
   .ind-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; pointer-events: auto; }
   .chip { background: rgba(30,34,45,0.85); border: 1px solid var(--border); border-radius: 3px; padding: 1px 5px; font-size: 10px; cursor: pointer; }
@@ -55,12 +50,14 @@
   #mainChart { flex: 3; width: 100%; min-height: 160px; }
   #rsiChart, #macdChart { flex: 1; width: 100%; min-height: 85px; border-top: 1px solid var(--border); display: none; }
 
-  /* SAĞ İZLEME LİSTESİ (WATCHLIST) */
-  .rightbar { width: 185px; background: var(--bg); border-left: 1px solid var(--border); display: flex; flex-direction: column; flex-shrink: 0; transition: width 0.15s; }
+  .rightbar { width: 205px; background: var(--bg); border-left: 1px solid var(--border); display: flex; flex-direction: column; flex-shrink: 0; }
   .rightbar.hidden { display: none; }
   .wl-head { padding: 8px 10px; font-weight: 700; font-size: 12px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; color: #fff; }
+  .wl-search-wrap { padding: 6px; border-bottom: 1px solid var(--border); display: flex; gap: 4px; }
+  .wl-search { flex: 1; background: var(--panel); border: 1px solid var(--border); color: #fff; padding: 5px 7px; border-radius: 4px; font-size: 12px; text-transform: uppercase; min-width: 0; }
+  .wl-add-btn { background: var(--accent); color: #fff; border: none; border-radius: 4px; padding: 0 8px; font-weight: 700; cursor: pointer; font-size: 13px; }
   .wl-list { flex: 1; overflow-y: auto; }
-  .wl-item { display: flex; justify-content: space-between; align-items: center; padding: 8px 10px; border-bottom: 1px solid rgba(42,46,57,0.5); cursor: pointer; }
+  .wl-item { display: flex; justify-content: space-between; align-items: center; padding: 7px 10px; border-bottom: 1px solid rgba(42,46,57,0.5); cursor: pointer; }
   .wl-item:hover { background: var(--panel); }
   .wl-item.active { background: rgba(41,98,255,0.14); border-left: 2px solid var(--accent); }
   .wl-sym { font-weight: 700; font-size: 12px; color: #fff; }
@@ -70,13 +67,11 @@
   .up { color: var(--up); }
   .down { color: var(--down); }
 
-  /* ALT ÇUBUK */
   .bottombar { height: 28px; background: var(--bg); border-top: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; padding: 0 10px; font-size: 11px; color: var(--muted); flex-shrink: 0; }
   .bb-group { display: flex; align-items: center; gap: 8px; }
   .bb-btn { background: transparent; border: none; color: var(--muted); font-size: 11px; cursor: pointer; padding: 2px 4px; border-radius: 3px; }
   .bb-btn:hover, .bb-btn.active { color: var(--accent); }
 
-  /* MODALLAR */
   .modal { position: fixed; inset: 0; background: rgba(0,0,0,0.65); display: none; align-items: center; justify-content: center; z-index: 99; }
   .modal-box { background: var(--panel); border: 1px solid #363a45; border-radius: 8px; width: 92%; max-width: 390px; max-height: 82vh; overflow-y: auto; padding: 14px; }
   .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
@@ -94,33 +89,30 @@
 </head>
 <body>
 
-  <!-- ÜST ARAÇ ÇUBUĞU -->
   <div class="topbar">
     <button class="sym-btn" onclick="openSymbolModal()">
       <span class="sym-dot"></span>
-      <span id="symLabel">BTCUSDT</span>
+      <span id="symLabel">THYAO</span>
       <span style="font-size:10px;color:#787b86;">▾</span>
     </button>
     <div class="tb-sep"></div>
-    <button class="tf-btn" data-tf="1m" onclick="setTF('1m')">1dk</button>
     <button class="tf-btn" data-tf="5m" onclick="setTF('5m')">5dk</button>
     <button class="tf-btn active" data-tf="15m" onclick="setTF('15m')">15dk</button>
-    <button class="tf-btn" data-tf="1h" onclick="setTF('1h')">1s</button>
-    <button class="tf-btn" data-tf="4h" onclick="setTF('4h')">4s</button>
+    <button class="tf-btn" data-tf="60m" onclick="setTF('60m')">1s</button>
     <button class="tf-btn" data-tf="1d" onclick="setTF('1d')">1G</button>
+    <button class="tf-btn" data-tf="1wk" onclick="setTF('1wk')">1H</button>
     <div class="tb-sep"></div>
     <button class="tb-btn" onclick="openIndModal()">
       <span style="font-style:italic;font-weight:700;">fx</span> İndikatörler
     </button>
+    <button class="tb-btn" onclick="loadData(currentSymbol, currentTF)" title="Yenile">↻</button>
     <div class="tb-right">
       <span id="livePrice" class="live-badge up">--</span>
-      <button class="tb-btn" id="wlToggleBtn" onclick="toggleWatchlist()" title="İzleme Listesi">☰</button>
+      <button class="tb-btn" onclick="toggleWatchlist()" title="İzleme Listesi">☰</button>
     </div>
   </div>
 
-  <!-- ÇALIŞMA ALANI -->
   <div class="workspace">
-    <!-- SOL ÇİZİM ÇUBUĞU -->
     <div class="leftbar">
       <button class="tool-btn active" id="toolCross" onclick="setTool('cross')" title="İmleç">┼</button>
       <button class="tool-btn" id="toolHline" onclick="setTool('hline')" title="Yatay Çizgi Ekle">―</button>
@@ -129,11 +121,11 @@
       <button class="tool-btn" onclick="fitChart()" title="Otomatik Sığdır">⊡</button>
     </div>
 
-    <!-- GRAFİK -->
     <div class="chart-area">
       <div class="legend">
         <div>
-          <span class="legend-title" id="legSym">BTCUSDT · 15dk</span>
+          <span class="legend-title" id="legSym">THYAO · 15dk</span>
+          <span class="delay-tag">15dk Gecikmeli</span>
           <span id="legOhlc" style="color:#787b86;"></span>
         </div>
         <div class="ind-chips" id="indChips"></div>
@@ -143,23 +135,25 @@
       <div id="macdChart"></div>
     </div>
 
-    <!-- SAĞ İZLEME LİSTESİ -->
     <div class="rightbar" id="rightbar">
       <div class="wl-head">
-        <span>İzleme Listesi</span>
+        <span id="wlTitle">BIST Hisseleri</span>
         <span style="cursor:pointer;color:#787b86;" onclick="toggleWatchlist()">✕</span>
+      </div>
+      <div class="wl-search-wrap">
+        <input id="wlSearch" class="wl-search" placeholder="Hisse ara/ekle..." oninput="renderWatchlist()" onkeydown="if(event.key==='Enter') addAndOpenFromSearch()" />
+        <button class="wl-add-btn" onclick="addAndOpenFromSearch()" title="Ekle ve Aç">+</button>
       </div>
       <div class="wl-list" id="wlList"></div>
     </div>
   </div>
 
-  <!-- ALT ÇUBUK -->
   <div class="bottombar">
     <div class="bb-group">
-      <button class="bb-btn" onclick="setTF('1m')">1G</button>
-      <button class="bb-btn" onclick="setTF('15m')">1H</button>
-      <button class="bb-btn" onclick="setTF('1h')">1A</button>
-      <button class="bb-btn" onclick="setTF('1d')">Tümü</button>
+      <button class="bb-btn" onclick="setTF('5m')">1G</button>
+      <button class="bb-btn" onclick="setTF('15m')">5G</button>
+      <button class="bb-btn" onclick="setTF('60m')">1A</button>
+      <button class="bb-btn" onclick="setTF('1d')">1Y</button>
     </div>
     <div class="bb-group">
       <span id="clock">--:--:--</span>
@@ -167,19 +161,17 @@
     </div>
   </div>
 
-  <!-- SEMBOL ARAMA MODALI -->
   <div class="modal" id="symbolModal" onclick="if(event.target===this) closeSymbolModal()">
     <div class="modal-box">
       <div class="modal-head">
-        <h3>Sembol Ara</h3>
+        <h3>BIST Hisse / Sembol Ara</h3>
         <button class="modal-close" onclick="closeSymbolModal()">✕</button>
       </div>
-      <input id="symbolInput" class="search-input" placeholder="Örn: BTCUSDT, ETHUSDT, SOLUSDT" onkeydown="if(event.key==='Enter') applySymbolInput()" />
+      <input id="symbolInput" class="search-input" placeholder="Örn: THYAO, ASELS, XU100, BIMAS" onkeydown="if(event.key==='Enter') applySymbolInput()" />
       <button class="primary-btn" onclick="applySymbolInput()">Grafiği Aç</button>
     </div>
   </div>
 
-  <!-- İNDİKATÖR MODALI -->
   <div class="modal" id="indModal" onclick="if(event.target===this) closeIndModal()">
     <div class="modal-box">
       <div class="modal-head">
@@ -202,14 +194,28 @@
   </div>
 
 <script>
-const watchlistSymbols = ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'BNBUSDT', 'XRPUSDT', 'DOGEUSDT', 'AVAXUSDT', 'ADAUSDT'];
-let currentSymbol = 'BTCUSDT';
+// Geniş BIST 100 + Endeks + Popüler Hisseler Listesi
+const defaultBist = [
+  'XU100','XU030','XBANK','XUSIN',
+  'THYAO','ASELS','TUPRS','GARAN','AKBNK','ISCTR','YKBNK','KCHOL','SAHOL','BIMAS',
+  'EREGL','SISE','SASA','HEKTS','PETKM','TOASO','FROTO','TCELL','TTKOM','ENKAI',
+  'EKGYO','PGSUS','TAVHL','MGROS','SOKM','ULKER','ARCLK','VESTL','KOZAL','KOZAA',
+  'IPEKE','ASTOR','KONTR','ODAS','ZOREN','AKSEN','ENJSA','GWIND','SMRTG','ALFAS',
+  'GESAN','CWENE','MIATK','REEDER','TABGD','MAVI','DOAS','OTKAR','BRSAN','CIMSA',
+  'OYAKC','AKCNS','BTCIM','BUCIM','KRDMD','ISDMR','DOHOL','GUBRF','ALARK','AGHOL',
+  'VAKBN','HALKB','SKBNK','TSKB','ALBRK','TKFEN','AEFES','CCOLA','KCAER','YATAS'
+];
+
+let customBist = JSON.parse(localStorage.getItem('minitv_custom_bist') || '[]');
+let allSymbols = Array.from(new Set([...customBist, ...defaultBist]));
+let priceCache = {};
+
+let currentSymbol = 'THYAO.IS';
 let currentTF = '15m';
 let currentTool = 'cross';
 let rawCandles = [];
 let priceLines = [];
 let overlaySeries = [];
-let ws = null;
 
 const chartOpts = (el) => ({
   width: el.clientWidth,
@@ -240,16 +246,14 @@ const rsiSeries = rsiChart.addLineSeries({ color: '#ab47bc', lineWidth: 1.5 });
 const macdChart = LightweightCharts.createChart(macdEl, chartOpts(macdEl));
 const macdLine = macdChart.addLineSeries({ color: '#2962ff', lineWidth: 1.5 });
 const signalLine = macdChart.addLineSeries({ color: '#ff6d00', lineWidth: 1.5 });
-const macdHist = macdChart.addHistogramSeries({ priceFormat: { type: 'price', precision: 4 } });
+const macdHist = macdChart.addHistogramSeries({ priceFormat: { type: 'price', precision: 2 } });
 
-// OHLC Legend güncelleme
 mainChart.subscribeCrosshairMove(param => {
   const d = param.seriesData.get(candleSeries);
   if (d) updateOhlcLegend(d);
   else if (rawCandles.length) updateOhlcLegend(rawCandles[rawCandles.length - 1]);
 });
 
-// Yatay çizgi (destek/direnç) ekleme
 mainChart.subscribeClick(param => {
   if (currentTool === 'hline' && param.point) {
     const price = candleSeries.coordinateToPrice(param.point.y);
@@ -270,11 +274,12 @@ mainChart.subscribeClick(param => {
 
 function updateOhlcLegend(c) {
   const col = c.close >= c.open ? '#089981' : '#f23645';
+  const f = (n) => Number(n).toFixed(2);
   document.getElementById('legOhlc').innerHTML =
-    `A<span class="ohlc-val" style="color:${col}">${c.open}</span>` +
-    `Y<span class="ohlc-val" style="color:${col}">${c.high}</span>` +
-    `D<span class="ohlc-val" style="color:${col}">${c.low}</span>` +
-    `K<span class="ohlc-val" style="color:${col}">${c.close}</span>`;
+    `A<span class="ohlc-val" style="color:${col}">${f(c.open)}</span>` +
+    `Y<span class="ohlc-val" style="color:${col}">${f(c.high)}</span>` +
+    `D<span class="ohlc-val" style="color:${col}">${f(c.low)}</span>` +
+    `K<span class="ohlc-val" style="color:${col}">${f(c.close)}</span>`;
 }
 
 function setTool(t) {
@@ -300,9 +305,42 @@ function openSymbolModal() { document.getElementById('symbolModal').style.displa
 function closeSymbolModal() { document.getElementById('symbolModal').style.display = 'none'; }
 function toggleWatchlist() { document.getElementById('rightbar').classList.toggle('hidden'); setTimeout(resizeAll, 160); }
 
+function normalizeCode(s) {
+  return s.trim().toUpperCase().replace('.IS', '');
+}
+function toYahoo(code) {
+  code = code.trim().toUpperCase();
+  if (!code.includes('.') && !code.includes('-') && !code.includes('=')) {
+    return code + '.IS';
+  }
+  return code;
+}
+
+function addAndOpenFromSearch() {
+  const q = normalizeCode(document.getElementById('wlSearch').value);
+  if (!q) return;
+  if (!allSymbols.includes(q)) {
+    customBist.unshift(q);
+    localStorage.setItem('minitv_custom_bist', JSON.stringify(customBist));
+    allSymbols = Array.from(new Set([...customBist, ...defaultBist]));
+  }
+  document.getElementById('wlSearch').value = '';
+  selectSymbol(toYahoo(q));
+  renderWatchlist();
+}
+
 function applySymbolInput() {
-  const s = document.getElementById('symbolInput').value.trim().toUpperCase();
-  if (s) { selectSymbol(s); closeSymbolModal(); }
+  const s = normalizeCode(document.getElementById('symbolInput').value);
+  if (s) {
+    if (!allSymbols.includes(s)) {
+      customBist.unshift(s);
+      localStorage.setItem('minitv_custom_bist', JSON.stringify(customBist));
+      allSymbols = Array.from(new Set([...customBist, ...defaultBist]));
+      renderWatchlist();
+    }
+    selectSymbol(toYahoo(s));
+    closeSymbolModal();
+  }
 }
 
 function setTF(tf) {
@@ -313,12 +351,34 @@ function setTF(tf) {
 
 function selectSymbol(sym) {
   currentSymbol = sym;
-  document.getElementById('symLabel').textContent = sym;
-  renderWatchlistHighlight();
+  document.getElementById('symLabel').textContent = sym.replace('.IS', '');
+  renderWatchlist();
   loadData(currentSymbol, currentTF);
 }
 
-// İndikatör hesaplamaları
+function rangeForTF(tf) {
+  if (tf === '5m') return '5d';
+  if (tf === '15m') return '1mo';
+  if (tf === '60m') return '3mo';
+  if (tf === '1d') return '1y';
+  return '5y';
+}
+
+async function fetchYahoo(symbol, interval) {
+  const range = rangeForTF(interval);
+  const yahooUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?interval=${interval}&range=${range}`;
+  const proxyUrl = `https://api.allorigins.win/raw?url=${encodeURIComponent(yahooUrl)}`;
+
+  try {
+    const res = await fetch(yahooUrl);
+    if (res.ok) return await res.json();
+  } catch (_) {}
+
+  const res2 = await fetch(proxyUrl);
+  if (!res2.ok) throw new Error('Veri alınamadı');
+  return await res2.json();
+}
+
 function calcSMA(data, period) {
   const res = [];
   for (let i = period - 1; i < data.length; i++) {
@@ -453,92 +513,95 @@ function renderIndicators() {
 }
 
 async function loadData(symbol, interval) {
-  if (ws) { ws.close(); ws = null; }
-  document.getElementById('legSym').textContent = `${symbol} · ${interval}`;
+  document.getElementById('legSym').textContent = `${symbol.replace('.IS', '')} · ${interval}`;
   try {
-    const res = await fetch(`https://api.binance.com/api/v3/klines?symbol=${symbol}&interval=${interval}&limit=300`);
-    const data = await res.json();
-    if (!Array.isArray(data)) throw new Error('Sembol bulunamadı');
-    rawCandles = data.map(d => ({
-      time: Math.floor(d[0] / 1000),
-      open: parseFloat(d[1]), high: parseFloat(d[2]),
-      low: parseFloat(d[3]), close: parseFloat(d[4]),
-      volume: parseFloat(d[5])
-    }));
+    const json = await fetchYahoo(symbol, interval);
+    const result = json?.chart?.result?.[0];
+    if (!result || !result.timestamp) throw new Error('Hisse verisi bulunamadı');
+
+    const ts = result.timestamp;
+    const q = result.indicators.quote[0];
+    const candles = [];
+    for (let i = 0; i < ts.length; i++) {
+      if (q.open[i] != null && q.high[i] != null && q.low[i] != null && q.close[i] != null) {
+        candles.push({
+          time: ts[i], open: q.open[i], high: q.high[i], low: q.low[i], close: q.close[i], volume: q.volume[i] || 0
+        });
+      }
+    }
+    rawCandles = candles;
     candleSeries.setData(rawCandles);
     renderIndicators();
-    const last = rawCandles[rawCandles.length - 1];
-    updateOhlcLegend(last);
-    updateLivePrice(last.close, last.close >= last.open);
-
-    ws = new WebSocket(`wss://stream.binance.com:9443/ws/${symbol.toLowerCase()}@kline_${interval}`);
-    ws.onmessage = (ev) => {
-      const k = JSON.parse(ev.data).k;
-      const c = {
-        time: Math.floor(k.t / 1000),
-        open: parseFloat(k.o), high: parseFloat(k.h),
-        low: parseFloat(k.l), close: parseFloat(k.c),
-        volume: parseFloat(k.v)
-      };
-      if (rawCandles.length && rawCandles[rawCandles.length - 1].time === c.time) {
-        rawCandles[rawCandles.length - 1] = c;
-      } else {
-        rawCandles.push(c);
-      }
-      candleSeries.update(c);
-      updateLivePrice(c.close, c.close >= c.open);
-      renderIndicators();
-    };
+    fitChart();
+    if (rawCandles.length) {
+      const last = rawCandles[rawCandles.length - 1];
+      updateOhlcLegend(last);
+      const prevClose = result.meta?.chartPreviousClose ?? last.open;
+      const chg = prevClose ? ((last.close - prevClose) / prevClose) * 100 : 0;
+      const code = symbol.replace('.IS', '');
+      priceCache[code] = { price: last.close, chg };
+      updateLivePrice(last.close.toFixed(2), last.close >= prevClose);
+      renderWatchlist();
+    }
   } catch (e) {
-    alert('Veri alınamadı: ' + symbol);
+    alert('BIST verisi alınamadı: ' + symbol);
   }
 }
 
 function updateLivePrice(price, isUp) {
   const el = document.getElementById('livePrice');
-  el.textContent = price;
+  el.textContent = price + ' ₺';
   el.className = 'live-badge ' + (isUp ? 'up' : 'down');
 }
 
-// İzleme Listesi (24s Binance Ticker)
-function renderWatchlistHighlight() {
-  document.querySelectorAll('.wl-item').forEach(el => {
-    el.classList.toggle('active', el.dataset.sym === currentSymbol);
-  });
+function renderWatchlist() {
+  const filter = normalizeCode(document.getElementById('wlSearch').value);
+  const filtered = allSymbols.filter(s => !filter || s.includes(filter));
+  document.getElementById('wlTitle').textContent = `BIST (${filtered.length})`;
+  const wlEl = document.getElementById('wlList');
+  wlEl.innerHTML = filtered.map(code => {
+    const yahooSym = toYahoo(code);
+    const info = priceCache[code];
+    const isAct = yahooSym === currentSymbol;
+    let rightHtml = `<div style="color:#787b86;font-size:11px;">Aç</div>`;
+    if (info) {
+      const cls = info.chg >= 0 ? 'up' : 'down';
+      rightHtml = `<div class="${cls}">${info.price.toFixed(2)}</div><div class="wl-chg ${cls}">${info.chg >= 0 ? '+' : ''}${info.chg.toFixed(2)}%</div>`;
+    }
+    return `
+      <div class="wl-item ${isAct ? 'active' : ''}" onclick="selectSymbol('${yahooSym}')">
+        <div>
+          <div class="wl-sym">${code}</div>
+          <div class="wl-sub">BIST</div>
+        </div>
+        <div class="wl-price">${rightHtml}</div>
+      </div>`;
+  }).join('');
 }
 
-async function fetchWatchlist() {
-  try {
-    const symsParam = encodeURIComponent(JSON.stringify(watchlistSymbols));
-    const res = await fetch(`https://api.binance.com/api/v3/ticker/24hr?symbols=${symsParam}`);
-    const list = await res.json();
-    const wlEl = document.getElementById('wlList');
-    wlEl.innerHTML = list.map(t => {
-      const chg = parseFloat(t.priceChangePercent);
-      const cls = chg >= 0 ? 'up' : 'down';
-      const price = parseFloat(t.lastPrice);
-      return `
-        <div class="wl-item ${t.symbol === currentSymbol ? 'active' : ''}" data-sym="${t.symbol}" onclick="selectSymbol('${t.symbol}')">
-          <div>
-            <div class="wl-sym">${t.symbol.replace('USDT','')}</div>
-            <div class="wl-sub">BINANCE</div>
-          </div>
-          <div class="wl-price">
-            <div class="${cls}">${price}</div>
-            <div class="wl-chg ${cls}">${chg >= 0 ? '+' : ''}${chg.toFixed(2)}%</div>
-          </div>
-        </div>`;
-    }).join('');
-  } catch (_) {}
+async function prefetchTopPrices() {
+  const top = ['XU100','XU030','THYAO','ASELS','TUPRS','GARAN','AKBNK','ISCTR','KCHOL','SAHOL','BIMAS','EREGL'];
+  for (const code of top) {
+    try {
+      const json = await fetchYahoo(toYahoo(code), '1d');
+      const meta = json?.chart?.result?.[0]?.meta;
+      if (!meta) continue;
+      const price = meta.regularMarketPrice;
+      const prev = meta.chartPreviousClose || price;
+      const chg = prev ? ((price - prev) / prev) * 100 : 0;
+      priceCache[code] = { price, chg };
+      renderWatchlist();
+    } catch (_) {}
+  }
 }
 
 setInterval(() => {
   document.getElementById('clock').textContent = new Date().toLocaleTimeString('tr-TR', { hour12: false });
 }, 1000);
 
+renderWatchlist();
 loadData(currentSymbol, currentTF);
-fetchWatchlist();
-setInterval(fetchWatchlist, 10000);
+prefetchTopPrices();
 </script>
 </body>
 </html>
