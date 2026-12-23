@@ -9,10 +9,12 @@ import android.webkit.WebViewClient
 import androidx.appcompat.app.AppCompatActivity
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.concurrent.Executors
 
 class MainActivity : AppCompatActivity() {
 
     private lateinit var webView: WebView
+    private val executor = Executors.newFixedThreadPool(3)
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -23,34 +25,46 @@ class MainActivity : AppCompatActivity() {
             settings.allowFileAccessFromFileURLs = true
             webViewClient = WebViewClient()
             webChromeClient = WebChromeClient()
-            addJavascriptInterface(NativeFetcher(), "AndroidBridge")
+            addJavascriptInterface(NativeBridge(), "AndroidBridge")
         }
         setContentView(webView)
         webView.loadUrl("file:///android_asset/index.html")
     }
 
-    inner class NativeFetcher {
+    inner class NativeBridge {
         @JavascriptInterface
-        fun fetchUrl(urlString: String): String {
-            var conn: HttpURLConnection? = null
-            return try {
-                conn = (URL(urlString).openConnection() as HttpURLConnection).apply {
-                    requestMethod = "GET"
-                    connectTimeout = 8000
-                    readTimeout = 8000
-                    setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36")
-                    setRequestProperty("Accept", "application/json")
+        fun fetchAsync(urlString: String, requestId: String) {
+            executor.execute {
+                var conn: HttpURLConnection? = null
+                val result = try {
+                    conn = (URL(urlString).openConnection() as HttpURLConnection).apply {
+                        requestMethod = "GET"
+                        connectTimeout = 7000
+                        readTimeout = 7000
+                        setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36")
+                        setRequestProperty("Accept", "application/json")
+                    }
+                    if (conn.responseCode in 200..299) {
+                        conn.inputStream.bufferedReader().use { it.readText() }
+                    } else {
+                        "__ERR__"
+                    }
+                } catch (e: Exception) {
+                    "__ERR__"
+                } finally {
+                    conn?.disconnect()
                 }
-                if (conn.responseCode in 200..299) {
-                    conn.inputStream.bufferedReader().use { it.readText() }
-                } else {
-                    ""
+
+                val safePayload = org.json.JSONObject.quote(result)
+                runOnUiThread {
+                    webView.evaluateJavascript("window.onNativeData('$requestId',$safePayload);", null)
                 }
-            } catch (e: Exception) {
-                ""
-            } finally {
-                conn?.disconnect()
             }
         }
+    }
+
+    override fun onDestroy() {
+        executor.shutdown()
+        super.onDestroy()
     }
 }
