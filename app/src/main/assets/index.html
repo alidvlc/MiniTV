@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>MiniTV - BIST Tüm Hisseler</title>
+<title>MiniTV - BIST</title>
 <script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
@@ -105,7 +105,7 @@
     <button class="tb-btn" onclick="openIndModal()">
       <span style="font-style:italic;font-weight:700;">fx</span> İndikatörler
     </button>
-    <button class="tb-btn" onclick="loadData(currentSymbol, currentTF)" title="Yenile">↻</button>
+    <button class="tb-btn" onclick="loadData(currentSymbol, currentTF, true)" title="Yenile">↻</button>
     <div class="tb-right">
       <span id="livePrice" class="live-badge up">--</span>
       <button class="tb-btn" onclick="toggleWatchlist()" title="İzleme Listesi">☰</button>
@@ -194,7 +194,6 @@
   </div>
 
 <script>
-// Geniş BIST 100 + Endeks + Popüler Hisseler Listesi
 const defaultBist = [
   'XU100','XU030','XBANK','XUSIN',
   'THYAO','ASELS','TUPRS','GARAN','AKBNK','ISCTR','YKBNK','KCHOL','SAHOL','BIMAS',
@@ -209,6 +208,9 @@ const defaultBist = [
 let customBist = JSON.parse(localStorage.getItem('minitv_custom_bist') || '[]');
 let allSymbols = Array.from(new Set([...customBist, ...defaultBist]));
 let priceCache = {};
+
+const dataCache = new Map();
+let preferProxy = false;
 
 let currentSymbol = 'THYAO.IS';
 let currentTF = '15m';
@@ -364,19 +366,45 @@ function rangeForTF(tf) {
   return '5y';
 }
 
-async function fetchYahoo(symbol, interval) {
+async function fetchWithTimeout(url, ms = 4000) {
+  const controller = new AbortController();
+  const id = setTimeout(() => controller.abort(), ms);
+  try {
+    const res = await fetch(url, { signal: controller.signal });
+    clearTimeout(id);
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    return await res.json();
+  } catch (e) {
+    clearTimeout(id);
+    throw e;
+  }
+}
+
+async function fetchYahoo(symbol, interval, forceRefresh = false) {
+  const cacheKey = `${symbol}_${interval}`;
+  const now = Date.now();
+  if (!forceRefresh && dataCache.has(cacheKey)) {
+    const cached = dataCache.get(cacheKey);
+    if (now - cached.time < 60000) return cached.data;
+  }
+
   const range = rangeForTF(interval);
   const yahooUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?interval=${interval}&range=${range}`;
   const proxyUrl = `https://api.allorigins.win/raw?url=${encodeURIComponent(yahooUrl)}`;
 
-  try {
-    const res = await fetch(yahooUrl);
-    if (res.ok) return await res.json();
-  } catch (_) {}
-
-  const res2 = await fetch(proxyUrl);
-  if (!res2.ok) throw new Error('Veri alınamadı');
-  return await res2.json();
+  const order = preferProxy ? [proxyUrl, yahooUrl] : [yahooUrl, proxyUrl];
+  let lastErr;
+  for (const url of order) {
+    try {
+      const json = await fetchWithTimeout(url, 4500);
+      preferProxy = (url === proxyUrl);
+      dataCache.set(cacheKey, { time: now, data: json });
+      return json;
+    } catch (e) {
+      lastErr = e;
+    }
+  }
+  throw lastErr || new Error('Veri alınamadı');
 }
 
 function calcSMA(data, period) {
@@ -427,181 +455,4 @@ function calcRSI(data, period = 14) {
     } else {
       gains = (gains * (period - 1) + g) / period;
       losses = (losses * (period - 1) + l) / period;
-      const rs = losses === 0 ? 100 : gains / losses;
-      res.push({ time: data[i].time, value: 100 - (100 / (1 + rs)) });
-    }
-  }
-  return res;
-}
-function calcMACD(data) {
-  const ema12 = calcEMA(data, 12), ema26 = calcEMA(data, 26);
-  const map12 = new Map(ema12.map(d => [d.time, d.value]));
-  const macd = [];
-  for (const d of ema26) {
-    if (map12.has(d.time)) {
-      const v = map12.get(d.time) - d.value;
-      macd.push({ time: d.time, close: v, value: v });
-    }
-  }
-  const sig = calcEMA(macd, 9);
-  const sigMap = new Map(sig.map(d => [d.time, d.value]));
-  const hist = [];
-  for (const m of macd) {
-    if (sigMap.has(m.time)) {
-      const h = m.value - sigMap.get(m.time);
-      hist.push({ time: m.time, value: h, color: h >= 0 ? '#08998188' : '#f2364588' });
-    }
-  }
-  return { macd, sig, hist };
-}
-
-function renderIndicators() {
-  if (!rawCandles.length) return;
-  overlaySeries.forEach(s => mainChart.removeSeries(s));
-  overlaySeries = [];
-  const chips = [];
-
-  const showVol = document.getElementById('chk_vol').checked;
-  volumeSeries.setData(showVol ? rawCandles.map(c => ({
-    time: c.time, value: c.volume, color: c.close >= c.open ? '#08998144' : '#f2364544'
-  })) : []);
-
-  const lineConfigs = [
-    ['chk_sma10', 'SMA 10', () => calcSMA(rawCandles, 10), '#fdd835'],
-    ['chk_sma20', 'SMA 20', () => calcSMA(rawCandles, 20), '#fb8c00'],
-    ['chk_sma50', 'SMA 50', () => calcSMA(rawCandles, 50), '#29b6f6'],
-    ['chk_sma200', 'SMA 200', () => calcSMA(rawCandles, 200), '#e0e0e0'],
-    ['chk_ema9', 'EMA 9', () => calcEMA(rawCandles, 9), '#66bb6a'],
-    ['chk_ema21', 'EMA 21', () => calcEMA(rawCandles, 21), '#ab47bc'],
-    ['chk_ema50', 'EMA 50', () => calcEMA(rawCandles, 50), '#ec407a']
-  ];
-  for (const [id, name, fn, color] of lineConfigs) {
-    if (document.getElementById(id).checked) {
-      const s = mainChart.addLineSeries({ color, lineWidth: 1.5, priceLineVisible: false });
-      s.setData(fn());
-      overlaySeries.push(s);
-      chips.push(`<span class="chip" style="color:${color}" onclick="document.getElementById('${id}').checked=false;renderIndicators()">${name} ✕</span>`);
-    }
-  }
-
-  if (document.getElementById('chk_bb').checked) {
-    const bb = calcBB(rawCandles, 20, 2);
-    const u = mainChart.addLineSeries({ color: '#42a5f588', lineWidth: 1, priceLineVisible: false });
-    const l = mainChart.addLineSeries({ color: '#42a5f588', lineWidth: 1, priceLineVisible: false });
-    u.setData(bb.upper); l.setData(bb.lower);
-    overlaySeries.push(u, l);
-    chips.push(`<span class="chip" style="color:#42a5f5" onclick="document.getElementById('chk_bb').checked=false;renderIndicators()">BB(20,2) ✕</span>`);
-  }
-
-  const showRsi = document.getElementById('chk_rsi').checked;
-  rsiEl.style.display = showRsi ? 'block' : 'none';
-  if (showRsi) {
-    rsiSeries.setData(calcRSI(rawCandles, 14));
-    chips.push(`<span class="chip" style="color:#ab47bc" onclick="document.getElementById('chk_rsi').checked=false;renderIndicators()">RSI(14) ✕</span>`);
-  }
-
-  const showMacd = document.getElementById('chk_macd').checked;
-  macdEl.style.display = showMacd ? 'block' : 'none';
-  if (showMacd) {
-    const m = calcMACD(rawCandles);
-    macdLine.setData(m.macd); signalLine.setData(m.sig); macdHist.setData(m.hist);
-    chips.push(`<span class="chip" style="color:#2962ff" onclick="document.getElementById('chk_macd').checked=false;renderIndicators()">MACD ✕</span>`);
-  }
-
-  document.getElementById('indChips').innerHTML = chips.join('');
-  resizeAll();
-}
-
-async function loadData(symbol, interval) {
-  document.getElementById('legSym').textContent = `${symbol.replace('.IS', '')} · ${interval}`;
-  try {
-    const json = await fetchYahoo(symbol, interval);
-    const result = json?.chart?.result?.[0];
-    if (!result || !result.timestamp) throw new Error('Hisse verisi bulunamadı');
-
-    const ts = result.timestamp;
-    const q = result.indicators.quote[0];
-    const candles = [];
-    for (let i = 0; i < ts.length; i++) {
-      if (q.open[i] != null && q.high[i] != null && q.low[i] != null && q.close[i] != null) {
-        candles.push({
-          time: ts[i], open: q.open[i], high: q.high[i], low: q.low[i], close: q.close[i], volume: q.volume[i] || 0
-        });
-      }
-    }
-    rawCandles = candles;
-    candleSeries.setData(rawCandles);
-    renderIndicators();
-    fitChart();
-    if (rawCandles.length) {
-      const last = rawCandles[rawCandles.length - 1];
-      updateOhlcLegend(last);
-      const prevClose = result.meta?.chartPreviousClose ?? last.open;
-      const chg = prevClose ? ((last.close - prevClose) / prevClose) * 100 : 0;
-      const code = symbol.replace('.IS', '');
-      priceCache[code] = { price: last.close, chg };
-      updateLivePrice(last.close.toFixed(2), last.close >= prevClose);
-      renderWatchlist();
-    }
-  } catch (e) {
-    alert('BIST verisi alınamadı: ' + symbol);
-  }
-}
-
-function updateLivePrice(price, isUp) {
-  const el = document.getElementById('livePrice');
-  el.textContent = price + ' ₺';
-  el.className = 'live-badge ' + (isUp ? 'up' : 'down');
-}
-
-function renderWatchlist() {
-  const filter = normalizeCode(document.getElementById('wlSearch').value);
-  const filtered = allSymbols.filter(s => !filter || s.includes(filter));
-  document.getElementById('wlTitle').textContent = `BIST (${filtered.length})`;
-  const wlEl = document.getElementById('wlList');
-  wlEl.innerHTML = filtered.map(code => {
-    const yahooSym = toYahoo(code);
-    const info = priceCache[code];
-    const isAct = yahooSym === currentSymbol;
-    let rightHtml = `<div style="color:#787b86;font-size:11px;">Aç</div>`;
-    if (info) {
-      const cls = info.chg >= 0 ? 'up' : 'down';
-      rightHtml = `<div class="${cls}">${info.price.toFixed(2)}</div><div class="wl-chg ${cls}">${info.chg >= 0 ? '+' : ''}${info.chg.toFixed(2)}%</div>`;
-    }
-    return `
-      <div class="wl-item ${isAct ? 'active' : ''}" onclick="selectSymbol('${yahooSym}')">
-        <div>
-          <div class="wl-sym">${code}</div>
-          <div class="wl-sub">BIST</div>
-        </div>
-        <div class="wl-price">${rightHtml}</div>
-      </div>`;
-  }).join('');
-}
-
-async function prefetchTopPrices() {
-  const top = ['XU100','XU030','THYAO','ASELS','TUPRS','GARAN','AKBNK','ISCTR','KCHOL','SAHOL','BIMAS','EREGL'];
-  for (const code of top) {
-    try {
-      const json = await fetchYahoo(toYahoo(code), '1d');
-      const meta = json?.chart?.result?.[0]?.meta;
-      if (!meta) continue;
-      const price = meta.regularMarketPrice;
-      const prev = meta.chartPreviousClose || price;
-      const chg = prev ? ((price - prev) / prev) * 100 : 0;
-      priceCache[code] = { price, chg };
-      renderWatchlist();
-    } catch (_) {}
-  }
-}
-
-setInterval(() => {
-  document.getElementById('clock').textContent = new Date().toLocaleTimeString('tr-TR', { hour12: false });
-}, 1000);
-
-renderWatchlist();
-loadData(currentSymbol, currentTF);
-prefetchTopPrices();
-</script>
-</body>
-</html>
+      const rs = losses === 0 ? 100 : gains
